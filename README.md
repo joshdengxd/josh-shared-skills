@@ -80,6 +80,7 @@ Before the merge, a private environment is built from the branch; the automated 
 |---|---|
 | `wrap-up` | Closes a session: saves the successful path as long-term memory so the next session follows it, updates docs, tidies, commits, reports. |
 | `current-docs` | Looks up the current docs for the installed version of each library and tool (Context7, bundled script or MCP) before code is written or approved; implementers follow them and reviewers flag deprecated or non-recommended use with the doc source. |
+| `agent-handoff` | Packages work so another person's agent can pick it up without a meeting: a `HANDOFF.md` (read first, checked and not checked, approved, next owner, open questions), a prompt to paste, checksums and a `READY` marker written last. The receiving agent verifies the package, reports and writes a receipt; one owner at a time, and people keep the decisions. |
 | `agent-context-template` | An `AGENTS.md` and a small context index (progressive context discovery) so agents follow the project's architecture and current syntax. |
 
 ## Design principles
