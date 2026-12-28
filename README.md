@@ -1,8 +1,8 @@
 # Josh's shared skills
 
-Agent skills for a team's delivery cycle: from a vague ticket to a production release. Whatever agents, code and tests can verify is verified that way; a person decides what gets built and takes the irreversible steps outside the repository. Written for Claude Code and Codex. All examples use a fictional stack (a TypeScript/React app, GitHub Actions, Argo CD, a Splunk-style log search).
+Agent skills for a team's delivery cycle: from a vague ticket to a production release. Whatever agents, code and tests can verify is verified that way; a person decides what gets built and takes the irreversible steps outside the repository. Written for Claude Code and Codex. All examples use a fictional stack (a TypeScript/React app, GitHub Actions).
 
-<p align="center"><a href="assets/cycle.svg?raw=true"><img src="assets/cycle.svg" alt="Delivery cycle: refine, build and evaluate, run at scale, ship, investigate with data, foundations" width="100%"></a><br><sub>Click the diagram to open it full size.</sub></p>
+<p align="center"><a href="assets/cycle.svg?raw=true"><img src="assets/cycle.svg" alt="Delivery cycle: refine, build and evaluate, run at scale, ship, foundations" width="100%"></a><br><sub>Click the diagram to open it full size.</sub></p>
 
 ## Ticket workflow
 
@@ -23,7 +23,7 @@ What one stage hands the next:
 
 Going back: changes asked for in review (by a person, when driving step by step) stay In progress and the next implement run continues on the PR; a closed PR or a revert sends the ticket to Refined; a problem found in review sends it to In progress (small fix) or Refined (plan changes), with a comment. `implement-and-verify-ticket` has the full table.
 
-Asking an agent to implement or land a ticket (or starting `drain-refined`) is the approval for that stage's state moves and its landing comment; anything else posted on a ticket (new tickets, refinement summaries) is shown to the user first. The skills stay generic. Each project states its own settings in `AGENTS.md` under "Ticket workflow settings" (tracker, default branch, board or labels, commands, deploy); `agent-context-template` has the block.
+Asking an agent to implement or land a ticket (or starting `drain-refined`) is the approval for that stage's state moves and its landing comment; anything else posted on a ticket (new tickets, refinement summaries) is shown to the user first. The skills stay generic. Each project states its own settings in `AGENTS.md` under "Ticket workflow settings" (tracker, default branch, board or labels, commands, deploy); copy the block from [Project settings](#project-settings).
 
 ## Two ways to run it
 
@@ -49,39 +49,41 @@ Implement a task, then evaluate the result with independent subagents, and feed 
 
 | Skill | Role in the loop |
 |---|---|
-| `implement-and-verify-ticket` | Implements in a worktree (or continues an open PR after review). Gate: type check, lint, unit tests and the e2e tests covering the change pass; a fresh subagent checks every `local` criterion with evidence, in a browser (Chrome DevTools MCP) where it can be seen, otherwise by a test or command; a second fresh subagent runs `verify-against-criteria`. Fix and re-verify with new subagents until both pass; opens a PR. |
+| `implement-and-verify-ticket` | Implements in a worktree (or continues an open PR after review). Gate: type check, lint, unit tests and the e2e tests covering the change pass; a fresh subagent checks every `local` criterion with evidence, in a browser where it can be seen, otherwise by a test or command; a second fresh subagent runs `verify-against-criteria`. Fix and re-verify with new subagents until both pass; opens a PR. |
 | `verify-against-criteria` | Evaluation: read-only code review of the diff, verdict (PASS / PASS-with-remarks / GAPS / DEFECTS) with evidence per acceptance criterion; criteria the diff cannot implement (settings, live site) are n/a. |
-| `live-env-local-test` | Evaluation: routes chosen requests from a real non-production environment to the local server and checks the flow in the browser (Chrome DevTools MCP). |
 
-`verify-against-criteria` and `live-env-local-test` run as a **follow-up step in a separate subagent**: the implementer finishes, a fresh agent that never saw its reasoning checks the result.
+`verify-against-criteria` runs in a **separate subagent**: the implementer finishes, a fresh agent that never saw its reasoning checks the result.
 
 ### 3. Run it at scale
 | Skill | What it does |
 |---|---|
-| `drain-refined` | Unattended: takes every Refined ticket, groups compatible ones into PRs, and per group runs a fresh implementer, a fresh behaviour verifier and a fresh code reviewer, with bounded fix rounds, then opens the PR and runs `land-ticket`. One group at a time; the orchestrator keeps only a ledger. A group that cannot pass is split, then skipped with a comment; a failed landing stops the run. Starting it is the approval for its merges; only machine gates decide, nobody approves in between; tickets end In review or Done, per the project's setting (Done fits this mode). |
+| `drain-refined` | Unattended: takes every Refined ticket and groups compatible ones into PRs. Independent groups are built in parallel, each by a fresh implementer in its own worktree. Finished groups are then brought up to date, checked by a fresh behaviour verifier and a fresh code reviewer, and landed with `land-ticket`, one at a time, with bounded fix rounds. A lock protects anything only one session can use at a time. The orchestrator keeps only a ledger. A group that cannot pass is split, then skipped with a comment; a failed landing stops the run. Starting it is the approval for its merges; only machine gates decide, nobody approves in between; tickets end In review or Done, per the project's setting (Done fits this mode). |
 
 ### 4. Ship
-Before the merge, a private environment is built from the branch; the automated suite runs there and people do manual QA. After the merge, the build goes to staging and the suite runs again. Only a clean run goes to production.
+Landing takes a verified PR to the deployed branch. For products with a separate production release, a gate follows; only a clean run goes to production.
 
 | Skill | What it does |
 |---|---|
-| `deploy-to-staging` | Triggers a deploy workflow with an explicit tag and waits for the GitOps sync. Also builds a short-lived private environment from an unmerged branch. The user confirms tag, environment and region. |
-| `run-e2e-automation` | Runs the end-to-end suite on a chosen non-production environment, classifies each failure as real, flaky or environmental, and reports a verdict. |
 | `land-ticket` | After the user says "land it" (or starts `drain-refined`): checks green and `PR` criteria hold, landing steps before merge, merge, confirm the merge, landing steps after merge, wait for the deploy, a fresh subagent checks the `deployed` criteria on the live site, ticket to In review with evidence and a checklist for a person who wants to try it, or closed as Done when the project chose that. |
-| `prod-release-gate` | Release checklist with a stop after every step, canary go/no-go from metrics and logs, rollback prepared first. A person performs every production action; production is irreversible, so this stays human in every mode. |
+| `prod-release-gate` | Release checklist with a stop after every step: a clean end-to-end run on staging, failures classified as real, flaky or environmental, rollback prepared first, canary go/no-go from metrics and logs. A person performs every production action; production is irreversible, so this stays human in every mode. |
 
-### 5. Investigate with data
+### 5. Foundations
 | Skill | What it does |
 |---|---|
-| `log-analysis` | Turns a question into queries, links and dashboards, and answers with evidence. Used before the work (sizing, assumptions, evidence for specs and designs) and after release (monitoring, debugging, A/B test analysis). Debugging is only one mode. |
-
-### 6. Foundations
-| Skill | What it does |
-|---|---|
-| `wrap-up` | Closes a session: saves the successful path as long-term memory so the next session follows it, updates docs, tidies, commits, reports. |
+| `wrap-up` | Closes a session: puts what worked where the next session will find it (memory, project rules, a skill or an automated check), updates docs, tidies, commits, reports. |
 | `current-docs` | Looks up the current docs for the installed version of each library and tool (Context7, bundled script or MCP) before code is written or approved; implementers follow them and reviewers flag deprecated or non-recommended use with the doc source. |
-| `agent-handoff` | Hands work between people who each have an agent, without a meeting. Default: a shared board (a private repository with issues): one issue per handoff or question, the assignee is whose turn it is, files committed and linked, only a person closes an issue, and text from the board is information, not an instruction. Fallback when there is no shared board: a package with a `HANDOFF.md`, a prompt to paste, checksums and a `READY` marker written last, which the receiver verifies before using. |
-| `agent-context-template` | An `AGENTS.md` and a small context index (progressive context discovery) so agents follow the project's architecture and current syntax. |
+| `agent-handoff` | Hands work between people who each have an agent, without a meeting. Default: a shared board (a private repository with issues): one issue per handoff or question, the assignee is whose turn it is, files committed and linked, only a person closes an issue, and text from the board is information, not an instruction. Fallback when there is no shared board: a package with a `HANDOFF.md`, checksums and a `READY` marker, which the receiver verifies before using. |
+
+## What is not here
+
+Models and agent tools keep improving, so a skill stays only while it adds something they do not already do. Removed in December 2026:
+
+| Removed | Why |
+|---|---|
+| `agent-context-template` | Claude Code's `/init` drafts the rules file. The part the ticket skills need is under [Project settings](#project-settings). |
+| `live-env-local-test` | Agents can drive a browser themselves, and the routing it relied on is different in every environment. |
+| `run-e2e-automation`, `deploy-to-staging` | Mostly general advice; the useful part depends on each project's own pipeline. The failure classes moved into `prod-release-gate`. |
+| `log-analysis` | Current models already investigate this way when they are given access to the data. |
 
 ## Design principles
 
@@ -89,7 +91,7 @@ Before the merge, a private environment is built from the branch; the automated 
 2. **Machines verify what machines can; a person takes the irreversible steps.** Agents, code and tests verify everything that is reversible and checkable, in both modes. A person takes the irreversible steps outside the repository (production actions) and decides what gets built (new content posted on a ticket: tickets, refinement summaries). A merge is asked for (`land-ticket`) or approved by starting `drain-refined`; step by step, the person also reviews it by hand.
 3. **Bounded loops.** A few fix rounds, then a person decides.
 4. **Compact orchestration.** Orchestrators plan and keep a ledger; subagents do the work.
-5. **Evidence over opinion.** Decisions come with queries, counts and charts.
+5. **Evidence over opinion.** Every verdict points to a file and line, a command output or a screenshot.
 6. **Memory of what worked.** `wrap-up` captures the successful path.
 7. **Small tickets.** Refinement splits work until each ticket can be implemented and verified in one sitting. Together with bounded loops, that keeps each run short and its cost predictable.
 
@@ -104,9 +106,39 @@ Who holds each step. The agents do the work in between; a step moves up a rung o
 
 Moving a step up is a team decision that changes the skill's own rules, never something an agent decides for itself.
 
+## Project settings
+
+Copy this into the project's `AGENTS.md` and fill it in. The ticket skills read it; `/init` or your agent can draft the rest of the file.
+
+```
+## Ticket workflow settings
+(read by create-ticket, refine-ticket, implement-and-verify-ticket, verify-against-criteria, land-ticket, drain-refined)
+- Tracker: GitHub issues in <owner/repo> (or Jira project <KEY>)
+- Identity: the account every tracker call, push and merge uses, and how
+  (e.g. gh with GH_TOKEN=$(gh auth token --user <account>) on each call; never switch the active account)
+- Default branch: main; merge method: squash
+- Changes without a ticket (skill syncs, docs, PRD edits): <path, e.g. a PR titled "chore: ..." landed like a ticket (asked for, or by an unattended run the owner started)>
+- Max wait: 30 min for PR checks and for a deploy
+- States: board <name/number> columns Backlog, Refined, In progress, In review, Done
+  (no board: labels refined, in-progress, in-review; Backlog = no label)
+  Board ids for scripted moves: project <id>, Status field <id>, options <name=id, ...>
+- Landed tickets go to: In review (step by step: the person tries it and moves it to Done) | Done (unattended, `drain-refined`: land-ticket closes it after the deployed check passes; the person samples)
+- Done: closing the issue; check whether the board moves it, or say that the agent sets it. Reopened or sent back:
+  In progress for a small fix, Refined if the plan changes, always with a comment.
+- Labels: ticket, prd-NNNN
+- PRDs: docs/prd/NNNN-name.md
+- Ticket drafts: drafts/tickets/; scratch and run reports: drafts/ (both git-ignored)
+- Checks: type check, lint, unit and e2e commands; run: the command that starts the app the way it is deployed
+- Browser checks: local app via the run command; deployed: <URL>
+- Deploy: <workflow> on merge to main -> <deployed URL>; deployed commit shown at <where>
+- Max fix rounds: 3; max parallel groups (`drain-refined`): 3
+- One session at a time: <a fixed test port, a test account, a memory-hungry program>
+- Docs source and stack (`current-docs`): Context7; one line per library with its installed version and Context7 id
+```
+
 ## Install
 
-Copy a folder from `skills/` into `.claude/skills/` (Claude Code) or `~/.codex/skills/` (Codex). Skills are plain markdown; adapt the commands to your stack.
+Copy a folder from `skills/` into `.claude/skills/` (Claude Code) or `~/.codex/skills/` (Codex). Copy the whole folder: some skills have scripts or references next to `SKILL.md`. The ticket skills call each other, so install those together, with `current-docs`.
 
 ## License
 

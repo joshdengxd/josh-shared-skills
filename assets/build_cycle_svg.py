@@ -6,12 +6,12 @@ try:
 except ImportError:  # checks skipped if Pillow is missing
     ImageFont = None
 
-W, H = 1280, 780
+W, H = 1280, 660
 SANS = "Inter,'Segoe UI',Helvetica,Arial,sans-serif"
 MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
 INK, MUTED, LINE = "#1f2328", "#57606a", "#8c959f"
-C = {"refine": "#E36209", "build": "#1F6FEB", "scale": "#0E8A8A", "ship": "#6B4FBB", "data": "#2EA44F", "base": "#57606a"}
-TINT = {"refine": "#FFF8F2", "build": "#F4F8FF", "scale": "#F0FAFA", "ship": "#F8F5FF", "data": "#F2FBF4", "base": "#F6F8FA"}
+C = {"refine": "#E36209", "build": "#1F6FEB", "scale": "#0E8A8A", "ship": "#6B4FBB", "base": "#57606a"}
+TINT = {"refine": "#FFF8F2", "build": "#F4F8FF", "scale": "#F0FAFA", "ship": "#F8F5FF", "base": "#F6F8FA"}
 o = []
 a = o.append
 problems = []
@@ -80,7 +80,7 @@ def arrow(d, k=None, dash=False):
 
 # ---------- canvas ----------
 a('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" role="img" '
-  'aria-label="Delivery cycle: refine, build and evaluate, run at scale, ship, investigate with data, foundations">' % (W, H, W, H))
+  'aria-label="Delivery cycle: refine, build and evaluate, run at scale, ship, foundations">' % (W, H, W, H))
 defs = ['<filter id="sh" x="-5%" y="-10%" width="110%" height="130%"><feDropShadow dx="0" dy="1.5" stdDeviation="2.5" flood-color="#1f2328" flood-opacity="0.08"/></filter>']
 for k, col in list(C.items()) + [("n", LINE)]:
     defs.append('<marker id="m_%s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="%s"/></marker>' % (k, col))
@@ -112,41 +112,34 @@ text(X1 + W1 / 2, PY + PH - 18, "dashed: process step, no skill yet", 11, MUTED,
 panel(X2, PY, W2, PH, "2", "BUILD, EVALUATE, IMPROVE", "build")
 bx, bw = X2 + 20, W2 - 60
 rows = [("implement-and-verify-ticket", ["Checks + e2e green; fresh agent checks each criterion"]),
-        ("verify-against-criteria", ["Follow-up: read-only code review, with evidence"]),
-        ("live-env-local-test", ["Follow-up: real environment, local build"])]
+        ("verify-against-criteria", ["Fresh agent: read-only code review, with evidence"])]
 for i, (t, s) in enumerate(rows):
-    y = Y0 + i * 78
+    y = Y0 + 16 + i * 96
     card(bx, y, bw, 58, t, s, "build")
     if i:
-        arrow("M%s %s V%s" % (bx + bw / 2, y - 20 + 1, y - 2), "build")
+        arrow("M%s %s V%s" % (bx + bw / 2, y - 38 + 1, y - 2), "build")
 loop_x = bx + bw + 12
-arrow("M%s %s H%s V%s H%s" % (bx + bw, Y0 + 78 + 29, loop_x, Y0 + 29, bx + bw + 2), "build", dash=True)
+arrow("M%s %s H%s V%s H%s" % (bx + bw, Y0 + 112 + 18, loop_x, Y0 + 16 + 29, bx + bw + 2), "build", dash=True)
 text(X2 + W2 / 2, PY + PH - 36, "Not passing: findings go back to the implementer,", 11.5, C["build"], anchor="middle", maxw=W2 - 30)
 text(X2 + W2 / 2, PY + PH - 20, "and every round gets a new verifier.", 11.5, C["build"], anchor="middle", maxw=W2 - 30)
 # refine -> build
-arrow("M%s %s H%s V%s H%s" % (ix + iw, TR_Y + 31, X1 + W1 + 18, Y0 + 29, bx - 2), "refine")
+arrow("M%s %s H%s V%s H%s" % (ix + iw, TR_Y + 31, X1 + W1 + 18, Y0 + 16 + 29, bx - 2), "refine")
 
 # ---------- 4 ship ----------
 panel(X3, PY, W3, PH, "4", "SHIP", "ship")
 sx, sw = X3 + 20, W3 - 40
-card(sx, Y0, sw, 62, "Before merge: private environment",
-     ["Branch build in a short-lived Kubernetes pod", "run-e2e-automation, plus manual QA by people"], "ship", mono=False)
-MP_Y = Y0 + 76
-pill(sx, MP_Y, sw, 34, "On land request: merge, deploy, re-check", "ship", solid=True)
-arrow("M%s %s V%s" % (sx + sw / 2, Y0 + 63, MP_Y - 2), "ship")
-half = (sw - 16) / 2
-C_Y = MP_Y + 46
-card(sx, C_Y, half, 58, "deploy-to-staging", ["Explicit tag, GitOps sync"], "ship")
-card(sx + half + 16, C_Y, half, 58, "run-e2e-automation", ["Suite again on staging"], "ship")
-arrow("M%s %s V%s H%s V%s" % (sx + sw / 2, MP_Y + 35, MP_Y + 42, sx + half / 2, C_Y - 2), "ship")
-arrow("M%s %s H%s" % (sx + half, C_Y + 29, sx + half + 14), "ship")
-D_Y = C_Y + 70
+card(sx, Y0 + 16, sw, 73, "land-ticket", ["On request: checks green, landing steps, merge, deploy;", "then a fresh agent checks the deployed result"], "ship")
+S_Y = Y0 + 112
+pill(sx, S_Y, sw, 34, "Staging: the end-to-end suite must be clean", "ship")
+arrow("M%s %s V%s" % (sx + sw / 2, Y0 + 90, S_Y - 2), "ship")
+D_Y = S_Y + 57
 card(sx, D_Y, sw, 50, "prod-release-gate", ["Stop after each step; canary go / no-go"], "ship")
-arrow("M%s %s V%s" % (sx + half + 16 + half / 2, C_Y + 59, D_Y - 2), "ship")
-text(X3 + W3 / 2, PY + PH - 18, "Only a clean run is released. People perform every production action.", 11, MUTED, anchor="middle", maxw=W3 - 24)
+arrow("M%s %s V%s" % (sx + sw / 2, S_Y + 35, D_Y - 2), "ship")
+text(X3 + W3 / 2, PY + PH - 36, "The last two are for products with a separate production release.", 11.5, C["ship"], anchor="middle", maxw=W3 - 24)
+text(X3 + W3 / 2, PY + PH - 20, "People perform every production action.", 11.5, C["ship"], anchor="middle", maxw=W3 - 24)
 # build -> ship
-arrow("M%s %s H%s V%s H%s" % (bx + bw, Y0 + 156 + 29, X2 + W2 + 18, Y0 + 31, sx - 2), "build")
-text(bx + bw + 6, Y0 + 156 + 22, "pass", 11, C["build"], True, maxw=40)
+arrow("M%s %s H%s V%s H%s" % (bx + bw, Y0 + 112 + 40, X2 + W2 + 18, Y0 + 16 + 29, sx - 2), "build")
+text(bx + bw + 6, Y0 + 112 + 55, "pass", 11, C["build"], True, maxw=40)
 
 # ---------- 3 scale ----------
 BY, BH = PY + PH + 22, 88
@@ -155,40 +148,20 @@ a('<circle cx="%s" cy="%s" r="11" fill="%s"/>' % (X2 + 24, BY + 26, C["scale"]))
 text(X2 + 24, BY + 30.5, "3", 12, "#fff", True, anchor="middle")
 text(X2 + 43, BY + 30.5, "RUN IT AT SCALE", 12, C["scale"], True, spacing=1.1)
 text(X2 + 20, BY + 56, "drain-refined", 14, INK, True, True, maxw=W2 - 40)
-text(X2 + 20, BY + 74, "Unattended: each group runs box 2, then land-ticket.", 12, MUTED, maxw=W2 - 40)
+text(X2 + 20, BY + 74, "Unattended: builds groups in parallel, lands them one at a time.", 12, MUTED, maxw=W2 - 40)
 arrow("M%s %s V%s" % (X2 + W2 / 2, BY - 2, PY + PH + 3), "scale", dash=True)
 
-# ---------- 5 data ----------
-DY, DH = BY + BH + 22, 78
-a('<rect x="%s" y="%s" width="%s" height="%s" rx="14" fill="%s" stroke="%s" stroke-opacity="0.35"/>' % (32, DY, W - 64, DH, TINT["data"], C["data"]))
-a('<circle cx="56" cy="%s" r="11" fill="%s"/>' % (DY + 26, C["data"]))
-text(56, DY + 30.5, "5", 12, "#fff", True, anchor="middle")
-text(75, DY + 30.5, "INVESTIGATE WITH DATA", 12, C["data"], True, spacing=1.1)
-card(52, DY + 40, 150, 30, "log-analysis", None, "data")
-text(222, DY + 60, "debug  ·  size a change  ·  check an assumption  ·  evidence for specs  ·  baseline  ·  release watch  ·  A/B tests",
-     12.5, MUTED, maxw=W - 64 - 200)
-ax = X1 + W1 / 2
-arrow("M%s %s V%s" % (ax, DY - 2, PY + PH + 3), "data", dash=True)
-text(ax + 8, PY + PH + 50, "evidence for", 11, C["data"], True, maxw=X2 - ax - 16)
-text(ax + 8, PY + PH + 64, "specs and design", 11, C["data"], True, maxw=X2 - ax - 16)
-up_x, down_x = X3 + 120, X3 + 300
-arrow("M%s %s V%s" % (up_x, DY - 2, PY + PH + 3), "data", dash=True)
-text(up_x + 8, PY + PH + 50, "canary checks", 11, C["data"], True, maxw=down_x - up_x - 20)
-text(up_x + 8, PY + PH + 64, "and debugging", 11, C["data"], True, maxw=down_x - up_x - 20)
-arrow("M%s %s V%s" % (down_x, PY + PH + 3, DY - 2), "data", dash=True)
-text(down_x + 8, PY + PH + 50, "release watch", 11, C["data"], True, maxw=W - 32 - down_x - 16)
-text(down_x + 8, PY + PH + 64, "and A/B results", 11, C["data"], True, maxw=W - 32 - down_x - 16)
-
-# ---------- 6 foundations ----------
-FY, FH = DY + DH + 22, 78
+# ---------- 5 foundations ----------
+FY, FH = BY + BH + 22, 78
 a('<rect x="%s" y="%s" width="%s" height="%s" rx="14" fill="%s" stroke="%s" stroke-opacity="0.35"/>' % (32, FY, W - 64, FH, TINT["base"], C["base"]))
 a('<circle cx="56" cy="%s" r="11" fill="%s"/>' % (FY + 26, C["base"]))
-text(56, FY + 30.5, "6", 12, "#fff", True, anchor="middle")
+text(56, FY + 30.5, "5", 12, "#fff", True, anchor="middle")
 text(75, FY + 30.5, "FOUNDATIONS", 12, C["base"], True, spacing=1.1)
 card(52, FY + 40, 120, 30, "wrap-up", None, "base")
-card(186, FY + 40, 250, 30, "agent-context-template", None, "base")
-text(456, FY + 60, "Every session ends by saving what worked as memory; every repo starts with the right rules.",
-     12.5, MUTED, maxw=W - 64 - 440)
+card(186, FY + 40, 150, 30, "current-docs", None, "base")
+card(350, FY + 40, 160, 30, "agent-handoff", None, "base")
+text(530, FY + 60, "Save what worked; check code against today's docs; hand work to another person's agent.",
+     12.5, MUTED, maxw=W - 64 - 510)
 
 a("</svg>")
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cycle.svg")
