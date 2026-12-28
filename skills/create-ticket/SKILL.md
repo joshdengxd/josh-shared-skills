@@ -10,7 +10,7 @@ First stage of the ticket workflow: create -> refine -> implement and verify -> 
 ## State and settings
 States: Backlog -> Refined -> In progress -> In review -> Done. This skill puts tickets in **Backlog**.
 
-Read "Ticket workflow settings" in the project's `AGENTS.md` (the README of josh-shared-skills has the block to copy). If a setting is missing, use the default and say so; where there is no default, ask. Defaults here:
+Read "Ticket workflow settings" in the project's `AGENTS.md` (the README of josh-shared-skills has the block to copy), and use its identity for every tracker call. If a setting is missing, use the default and say so; where there is no default, ask. Defaults here:
 - drafts folder `drafts/tickets/` (must be git-ignored);
 - labels `ticket`, plus `prd-NNNN` when the ticket comes from a PRD;
 - states as board columns if the project has a board; otherwise no label means Backlog.

@@ -38,11 +38,14 @@ loop:
   land:   finished groups go through one queue, one at a time:
           bring up to date -> verify -> fix rounds -> PR + CI -> land
   on failure: split the group into single tickets and retry each once
-  re-query
+  re-query once every planned group has landed or been skipped
 ```
 Building is parallel, landing is not. Two groups may build at the same time only when neither depends on the other and they are not expected to touch the same files; when unsure, start the second only after the first has landed. Only the group at the front of the queue is verified, so its result holds for the default branch it is about to join.
 
-**Shared resources.** Agents working at once will ruin each other's results on anything only one session can use at a time, and too many heavy programs can bring the machine down. Before using such a resource, take its lock: create the folder `<main checkout>/<scratch>/locks/<resource>` (creating it fails if it exists, so only one session wins), write in it who holds it, for what and since when, and remove it when finished, also after a failure. If it is taken, wait and retry, up to the max wait, then report it as failed. A subagent never removes someone else's lock; the driver clears one only after confirming its holder has ended.
+**Shared resources.** Agents working at once will ruin each other's results on anything only one session can use at a time, and too many heavy programs can bring the machine down. The driver gives every subagent the list of such resources and the absolute lock folder, `<main checkout>/<scratch>/locks/`.
+- To use a resource, create the folder `<locks>/<resource>` (creating it fails if it exists, so only one session wins) and write in it who holds it, for what and since when. Hold it only for the command that needs it, and remove it afterwards, also after a failure.
+- If it is taken, wait and retry, up to the max wait, then return `{"status":"failed","kind":"lock","reason":"..."}`. That is neither a ticket failure nor a fix round: the driver checks the lock and starts the same step again, at most twice; if the lock still cannot be had, stop the run and report who holds it.
+- A subagent never removes someone else's lock. The driver looks for stale locks at the start of the run, whenever a subagent ends and on every lock failure, and clears one only after confirming its holder has ended.
 
 ### 1. Candidates
 List open tickets in Refined (board column or label, per settings). When the board is queried with `gh project item-list`, pass `--limit 200` (the default 30 silently drops items) and save the JSON to a file read as UTF-8 rather than piping it. Not a candidate: a ticket whose "Depends on" tickets are not yet In review or Done (report it at the end as blocked), or one already skipped in this run.
@@ -57,12 +60,14 @@ With 3 or fewer candidates, each ticket is its own group, in dependency order. O
 Order: what others build on first, narrow before wide. For each group it also names the earlier groups that must land before it starts, because it depends on them or touches the same files. Last line:
 `{"groups":[{"tickets":[N,...],"theme":"...","after":[<group numbers>],"why":"..."}]}`
 
+A group may start once every group in its `after` list has landed or been finally skipped (its split retries included); then re-check its tickets' dependencies, since a skipped one makes it blocked.
+
 Without a planner, the driver sets the same order from the tickets' "Depends on" lines and the "Where" section of their refinement summaries.
 
 ### 3. Criteria file and implement (implementer subagent)
 The driver moves every ticket in the group to **In progress** and writes `<run>/<group>-criteria.md`: per ticket, the acceptance criteria table (with phases) and the landing steps, copied from its refinement summary. Verifiers get this file, never the issue comments, so earlier failures or reviews do not leak in.
 
-Prompt the implementer with the ticket numbers, the theme, the run folder, and: follow `implement-and-verify-ticket` steps 1-3 for the whole group as one branch, except that you do not move or comment on any ticket and do not ask anything:
+Prompt the implementer with the ticket numbers, the theme, the run folder, the lock folder and its resources, and: follow `implement-and-verify-ticket` steps 1-3 for the whole group as one branch, except that you do not move or comment on any ticket and do not ask anything:
 - one worktree and branch from the latest default branch;
 - implement everything each refinement summary says, including tests; change nothing outside the repo (landing steps are the driver's);
 - run every check until all pass (taking the lock for any shared resource), push, leave the worktree in place;
@@ -70,9 +75,11 @@ Prompt the implementer with the ticket numbers, the theme, the run folder, and: 
 Last line: `{"status":"ok","branch":"...","worktree":"...","sha":"<pushed head>","report":"..."}` or `{"status":"failed","ticket":N,"kind":"needs-refinement|other","reason":"..."}`.
 
 ### 4. Bring up to date, then verify (two fresh subagents, never told each other's results or the implementer's reasoning)
-If another group has landed since this one branched, a fresh implementer subagent first merges the latest default branch into it (no rebase, no force-push), resolves conflicts, reruns every check, pushes and returns the new `sha`. This does not count as a fix round; if it cannot be done, the group fails (section 8).
+If the default branch has moved since this group branched (another group landed, or anything else was merged), a fresh implementer subagent first merges the latest default branch into it (no rebase, no force-push), resolves conflicts, reruns every check, pushes and returns the new `sha`. This is not a fix round by itself:
+- checks that are red after the merge go to a fix round (section 5);
+- a conflict it cannot resolve says nothing about the ticket: build the group again from the latest default branch, once, on a new branch (close its PR, if it has one, with a comment linking the new branch). Only if that fails too does the group fail (section 8).
 
-Both get: the criteria file, the worktree, the commit `sha`, the run folder. Both first confirm the worktree's HEAD is that commit and echo it back.
+Both verifiers get: the criteria file, the worktree, the commit `sha`, the run folder, the lock folder and its resources. Both first confirm the worktree's HEAD is that commit and echo it back.
 - **Behaviour verifier** (`implement-and-verify-ticket` step 4). Prompt: "You are the verifier; do not start subagents." It starts the app with the run command on a free port (taking the lock for any shared resource), confirms it serves this build, checks every `local` criterion, runs only probes a criterion names (in a temporary clone under the run folder, removed afterwards), and stops the server before returning. Read-only otherwise. It writes the criteria table as markdown to its report. Last line: `{"sha":"...","all_met":true|false,"open":"...","report":"..."}` (`all_met` covers `local` criteria only).
 - **Code reviewer**: `verify-against-criteria` on the commit against the default branch. Last line: `{"sha":"...","verdict":"PASS|PASS-with-remarks|GAPS|DEFECTS","report":"..."}`.
 
@@ -85,9 +92,13 @@ On anything short of pass (including red CI in section 6), start a NEW implement
 On pass, the driver opens one PR from the branch, first checking the remote branch head equals the verified `sha`. Title, `Refs` lines and body follow `implement-and-verify-ticket` step 7, with one `Refs #N` line per ticket and the primary (lowest) ticket in the title; build the body (with `Verified at <sha>`) from the behaviour report and criteria file with `--body-file`, without reading them into context. Wait for the PR's checks, at most the max wait (`gh pr checks --watch` under a timeout). Red checks, no checks, a timeout or an unmergeable PR go to a fix round; the push updates the PR, verification runs again on the new `sha`, and the driver rewrites the body from the new reports.
 
 ### 7. Land
+Right before landing, fetch the default branch. If it moved after the verified `sha` was brought up to date, go back to section 4 with this group, at most as many times as the max fix rounds; after that, stop the run and report that the default branch is too busy to land on.
+
 Run `land-ticket` on the PR; this run is the request to land it. It runs the landing steps from the PR body that match the refinement summary, merges only if the PR head equals the `Verified at` commit, and gives its deployed check the `deployed` criteria. Each `Refs` ticket moves to its landed state (In review or Done) with its own comment (the others may link to the primary ticket's comment for the evidence). Remove the group's worktree.
 
-A failed landing step, failed deploy, deployed check not all met, or no fast-forward: stop the whole run; tickets stay In progress with the evidence commented. Start nothing new, let running implementers finish and push their branches, and comment on their tickets where the work is. The next group would land on a broken default branch; a person decides whether to fix forward or revert.
+A failed landing step, failed deploy, deployed check not all met, or no fast-forward: stop the whole run; tickets stay In progress with the evidence commented. The next group would land on a broken default branch; a person decides whether to fix forward or revert.
+
+Whenever the run stops early, start nothing new, let running implementers finish and push their branches, and for every group that is built or waiting in the queue, comment on its tickets with the branch and its state (built, not verified). `implement-and-verify-ticket` continues on a branch that holds one ticket; a branch shared by several is built again.
 
 ### 8. Failure handling (keeps the loop finite)
 When a group fails (implement failed, or still not passing after the fix rounds):
@@ -100,7 +111,7 @@ When a group fails (implement failed, or still not passing after the fix rounds)
 Tickets that depend on a skipped ticket stay blocked and are reported.
 
 ## Finish
-Report the ledger, one row per group: tickets, PR, rounds used, result (landed / skipped + reason / stopped). Then: tickets still blocked and why, tickets left In progress, and the final candidate query (should be empty). Next step for the person: sample the landed tickets (and move those in In review to Done, if the project keeps that setting). If a ticket goes back, `implement-and-verify-ticket` tells its dependents.
+Report the ledger, one row per group: tickets, PR, rounds used, result (landed / skipped + reason / stopped). Then: tickets still blocked and why, tickets left In progress with their branches (built but not landed ones included), and the final candidate query (should be empty). Next step for the person: sample the landed tickets (and move those in In review to Done, if the project keeps that setting). If a ticket goes back, `implement-and-verify-ticket` tells its dependents.
 
 ## Rules
 - Build in parallel, verify and land one group at a time; the driver stays on the default branch in the main checkout.

@@ -1,6 +1,6 @@
 ---
 name: agent-handoff
-description: Hand work between people who each have an agent, without a meeting. Default is a shared board (a private repository with issues): one item per handoff or question, the assignee is whose turn it is. Packages (a folder with HANDOFF.md, checksums and a READY marker) are the fallback when there is no shared board. Use when the user says "hand this off", "prepare a handoff", "check the board", "is anything assigned to me", "receive this handoff", or at the end of a working day on shared work.
+description: Hand work between people who each have an agent, without a meeting. Default is a shared board (a private repository with issues), with one item per handoff or question, the assignee is whose turn it is. Packages (a folder with HANDOFF.md, checksums and a READY marker) are the fallback when there is no shared board. Use when the user says "hand this off", "prepare a handoff", "check the board", "is anything assigned to me", "receive this handoff", or at the end of a working day on shared work.
 ---
 
 # Agent handoff

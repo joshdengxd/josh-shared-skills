@@ -10,7 +10,7 @@ Third stage of the ticket workflow: create -> refine -> implement and verify -> 
 ## State and settings
 States: Backlog -> Refined -> In progress -> In review -> Done. This skill moves a ticket to **In progress** when work starts; it stays there until `land-ticket`. When states are labels (default `in-progress`), a move replaces the previous state label. The user's request to implement this ticket is the approval for that move and for the comments it posts.
 
-Read "Ticket workflow settings" in the project's `AGENTS.md`; use its identity for every push, PR and tracker call. If a setting is missing, use the default (max fix rounds: 3) and say so. Commands have no default: ask, unless this ticket's refinement is the one that defines them; then use the commands it adds to `AGENTS.md` on the branch.
+Read "Ticket workflow settings" in the project's `AGENTS.md`; use its identity for every push, PR and tracker call. If a setting is missing, use the default (max fix rounds: 3) and say so; where there is no default, ask. Commands have none: ask, unless this ticket's refinement is the one that defines them; then use the commands it adds to `AGENTS.md` on the branch.
 
 ## Inputs
 - A ticket in Refined with its refinement summary (from `refine-ticket`), or a ticket being resumed (see step 1).
@@ -21,11 +21,11 @@ If the ticket is not refined, say so and suggest `refine-ticket` first; continue
 ## Steps
 1. **Start.**
    - **Dependencies**: every ticket in its "Depends on" line should be In review or Done. If not, say which and continue only if the user insists.
-   - **Resume or new**: look for an open PR whose only `Refs` line is this ticket. If there is one, continue on its branch: read the PR's review comments and the ticket comments since the last push, and fix what they name. Otherwise (no PR, a closed PR, or a PR shared with other tickets) create a new branch and worktree from the latest default branch; read the ticket comments for why earlier attempts failed. Never work on the default branch.
+   - **Resume or new**: look for an open PR whose only `Refs` line is this ticket. If there is one, continue on its branch: read the PR's review comments and the ticket comments since the last push, and fix what they name. If there is no open PR but a ticket comment names a pushed branch that holds only this ticket's work (an earlier run left it), continue on that branch. Otherwise (nothing to continue, a closed PR, or a branch or PR shared with other tickets) create a new branch and worktree from the latest default branch; read the ticket comments for why earlier attempts failed. Never work on the default branch.
    - **Coming back from In review** (the person found a problem): comment on open tickets that depend on this one that it is being reworked.
    - Move the ticket to **In progress**.
 2. **Implement** what the refinement summary says, following the current docs for the installed versions of every library and tool the change touches (`current-docs`); list the docs consulted for the PR. Add or update tests, including an end-to-end test for the new behaviour when the project has a suite. Do not run landing steps or change anything outside the repo (settings, labels, rulesets, hosting); those belong to `land-ticket`.
-3. **Checks.** Run type check, lint, unit tests and the end-to-end tests that cover the change. All must pass before step 4.
+3. **Checks.** Run type check, lint, unit tests and the end-to-end tests that cover the change. All must pass before step 4. If the project lists something as "One session at a time" (a fixed test port, a test account), check that no other session is using it first, and take its lock when it has one.
 4. **Behaviour check.** Spawn a NEW subagent with fresh context. Give it only: the acceptance criteria, how to start the app, and the step 3 output. It must not edit files; it may run the app, the existing tests, and any probe a criterion names (in a temporary clone, removed afterwards). It starts the app with the run command on a free port, confirms it is serving this commit, and stops it before returning. For each `local` criterion it records:
    - how it checked: in a browser (whichever browser tool the session has) when the behaviour is visible there, otherwise by running a test or command;
    - what it saw, with evidence (screenshot, test or command output, any console error or failed network call);

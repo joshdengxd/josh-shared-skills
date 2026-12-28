@@ -8,7 +8,7 @@ description: End-of-session routine that keeps what just worked (the successful 
 Agents save some memories on their own, but they do not decide where a lesson belongs, fix the project's docs or leave the repository clean. This does.
 
 ## 1. Keep what worked
-For each task that succeeded, save the path that worked: the goal, the steps and commands in order, what failed first and why, and the check that proved it. Add what the user corrected or preferred, and why. Leave out anything the repo or git history already records.
+For each task that succeeded, save the path that worked: the goal, the steps and commands in order, what failed first and why, the check that proved it, and where it applies. Add what the user corrected or preferred, and why. Leave out anything the repo or git history already records.
 
 Put each lesson where the next session will look:
 - a personal preference or a one-person setup: the agent's own memory;

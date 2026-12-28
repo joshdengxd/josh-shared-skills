@@ -10,7 +10,7 @@ Second stage of the ticket workflow: create -> refine -> implement and verify ->
 ## State and settings
 States: Backlog -> Refined -> In progress -> In review -> Done. This skill moves a ticket from Backlog to **Refined** (or keeps it there when re-run). When states are labels (default `refined`), a move replaces the previous state label.
 
-Read "Ticket workflow settings" in the project's `AGENTS.md`. If a setting is missing, use the default and say so; where there is no default, ask.
+Read "Ticket workflow settings" in the project's `AGENTS.md`; use its identity for every tracker call. If a setting is missing, use the default and say so; where there is no default, ask.
 
 ## Stage 1: Read
 Open the ticket, its comments, linked items, its PRD if any, and the tickets it depends on. If the ticket already carries a refinement summary, start from it. If it is closed or Done, ask before doing anything. If a dependency is not landed yet, say so.

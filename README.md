@@ -83,7 +83,7 @@ Models and agent tools keep improving, so a skill stays only while it adds somet
 | `agent-context-template` | Claude Code's `/init` drafts the rules file. The part the ticket skills need is under [Project settings](#project-settings). |
 | `live-env-local-test` | Agents can drive a browser themselves, and the routing it relied on is different in every environment. |
 | `run-e2e-automation`, `deploy-to-staging` | Mostly general advice; the useful part depends on each project's own pipeline. The failure classes moved into `prod-release-gate`. |
-| `log-analysis` | Current models already investigate this way when they are given access to the data. |
+| `log-analysis` | Mostly how current models already investigate when given access to the data. Rules such as asking before querying production belong in the project's own `AGENTS.md`. |
 
 ## Design principles
 

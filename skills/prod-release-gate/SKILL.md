@@ -11,7 +11,7 @@ The agent is the co-pilot, not the pilot. It gathers facts and gives a recommend
 - Confirm the build identifier and find the team's release checklist.
 - Confirm that staging serves this exact build and that the end-to-end suite passed on it there. If a test failed, classify it from its logs, screenshots and traces, and show the evidence:
   - **Real:** the behaviour is wrong. The release stops.
-  - **Flaky:** it passes when that test alone is rerun once, or fails the same way on unrelated branches. Never call a real failure flaky to unblock a release.
+  - **Flaky:** it passes when that test alone is rerun once. List it; the user decides whether to continue. A test that still fails is not flaky, even if it also fails on unrelated branches. Never call a real failure flaky to unblock a release.
   - **Environmental:** the environment, data or a dependency is at fault. Fix that and run the suite again.
 - Write the rollback plan first: what to revert or redeploy, and the exact steps. Keep it visible for the whole release.
 - Draft the release notes and the release record. Show the drafts; nothing is created until the user approves them.
